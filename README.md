@@ -1,81 +1,166 @@
-# Erebrus Astro Node
+# Astro - Docker Management Tool
 
-The Erebrus Astro Node is a high-performance node designed for AI workloads, application orchestration, and decentralized VPN. Unlike the Beacon Node, which primarily functions as a VPN relay, Astro Nodes provide AI Agent hosting, firewall deployment, and global DNS assignment for applications deployed by users.
+A Rust-based Docker management tool providing both CLI and REST API interfaces with shared core logic.
 
-## Overview
+## Features
 
-Running a Astro Node allows you to earn rewards for sharing compute and storage resources, supporting decentralized AI coordination and censorship-resistant applications. Operators must have a static IP and a wildcard domain to enable seamless deployment and connectivity.
+- **Dual Interface**: CLI commands + REST API using the same core logic
+- **Complete Docker Operations**: Containers, images, and system management
+- **Async Performance**: Built on Tokio for high-performance operations
+- **Extensible Architecture**: Easy to add new commands and endpoints
 
-By hosting a Astro Node, you help build a resilient AI coordination layer, enabling users to deploy AI agents, self-hosted apps like Nextcloud, and privacy-enhancing tools.
+## Quick Start
+
+```bash
+# Build
+cargo build --release
+
+# CLI Usage
+./target/release/astro containers list
+./target/release/astro system info
+
+# Start REST API
+./target/release/astro rest --port 8080
+```
 
 ## Prerequisites
 
-### Hardware Requirements
+- Rust 1.70+
+- Docker Engine running
+- Docker daemon access (add user to `docker` group)
 
-- Operating System: `Linux`
-- Minimum Hardware Requirements:
-  - `8GB RAM` (Recommended: `16GB+`)
-  - `4 vCPUs` (Recommended: `8 vCPUs`)
-  - `200GB+` SSD storage (Recommended: `500GB+` for AI Agents hosting)
-  - Static IP required
-  - Domain and Wildcard domain (for App Orchestration & DDNS Assignment)
+## CLI Commands
 
-### Network Requirements
+### Containers
+```bash
+astro containers list [--all]                    # List containers
+astro containers create <name> --image <image>   # Create container
+astro containers start <id>                      # Start container
+astro containers stop <id>                       # Stop container
+astro containers restart <id>                    # Restart container
+astro containers remove <id> [--force]           # Remove container
+```
 
-- Incoming traffic allowed on ports:
-  - `51820` (WireGuard VPN)
-  - `9002` (LibP2P peer discovery)
-  - `443 & 80` (Web applications & API access)
-- A stable, high-bandwidth internet connection (preferably wired)
-- Basic familiarity with command-line interface (CLI)
-- Node Wallet (valid mnemonic on the supported chain) for on-chain registration and checkpoint
+**Advanced Options:**
+```bash
+# With port mapping, environment variables, and volumes
+astro containers create my_app --image nginx \
+  --port 8080:80 \
+  --env "ENV=prod" \
+  --volume "/host/path:/container/path"
+```
 
-## Requirements
+### Images
+```bash
+astro images list                    # List images
+astro images pull <name> [--tag]     # Pull image
+astro images remove <id> [--force]   # Remove image
+```
 
-- **License Fee:** A Node License NFT is required to run a Astro Node
-- **Staking Requirement:** Currently $0 USD (subject to change based on demand & supply)
-- **Revenue Model:** Earn rewards for both:
-  - Enabling encrypted, censorship-resistant VPN
-  - Hosting AI Agents & decentralized apps
+### System
+```bash
+astro system info                    # Docker system information
+```
 
-## Installation
+### REST API Server
+```bash
+astro rest [--port <number>]         # Start API server (default: 8080)
+```
 
-1. **Install Node Software**
-    ```bash
-   # If running as regular user:
-   sudo bash <(curl -s https://raw.githubusercontent.com/NetSepio/astro/main/install.sh)
-   
-   # If running as root:
-   bash <(curl -s https://raw.githubusercontent.com/NetSepio/astro/main/install.sh)
-   ```
+## REST API
 
-2. **Configure Node Parameters**
-   - Set up public IP and wildcard domain
-   - Choose resource allocation for AI compute & app hosting
-   - Configure firewall settings for security
+### Start Server
+```bash
+astro rest --port 8080
+```
 
-3. **Verification Process**
-   - Ensure all necessary ports are open
-   - Test AI workload execution & VPN reachability
+### Endpoints
 
-## Maintenance & Monitoring
+**Containers:**
+- `GET /containers` - List containers
+- `POST /containers` - Create container
+- `POST /containers/start/:id` - Start container  
+- `POST /containers/stop/:id` - Stop container
+- `POST /containers/restart/:id` - Restart container
+- `DELETE /containers/:id` - Remove container
 
-- Update your node software regularly for performance & security patches
-- Monitor system usage (CPU, RAM, storage) to ensure smooth operation
-- Use logging tools to track AI task execution & app deployments
+**Images:**
+- `GET /images` - List images
+- `POST /images/pull` - Pull image
+- `DELETE /images/:id` - Remove image
 
-## Security Considerations
+**System:**
+- `GET /system/info` - System information
+- `GET /health` - Health check
 
-- Protect your Node Operator account mnemonic
-- Keep SSH secure
-- Regularly update node software and dependencies
-- Monitor system resources and logs
+### API Examples
 
-## Additional Resources
+**Create Container:**
+```bash
+curl -X POST http://localhost:8080/containers \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "my_nginx",
+    "image": "nginx:alpine",
+    "ports": ["8080:80"],
+    "environment": ["ENV=prod"]
+  }'
+```
 
-- [Erebrus Documentation](https://docs.netsepio.com/latest/erebrus/nodes/astro-node)
-- [Support Discord](https://discord.gg/netsepio)
+**Pull Image:**
+```bash
+curl -X POST http://localhost:8080/images/pull \
+  -H "Content-Type: application/json" \
+  -d '{"name": "ubuntu", "tag": "20.04"}'
+```
+
+**Health Check:**
+```bash
+curl http://localhost:8080/health
+```
+
+## Architecture
+
+```
+astro-rs/
+├── src/
+│   ├── main.rs     # Entry point and CLI parsing
+│   ├── cli.rs      # CLI command implementations  
+│   ├── rest.rs     # REST API routes and handlers
+│   └── core.rs     # Core Docker operations (shared logic)
+├── examples/       # Usage examples and test scripts
+└── README.md       # Documentation
+```
+
+**Design Principles:**
+- **Shared Core Logic**: Both CLI and REST API use the same `DockerCore` implementation
+- **Async First**: All operations are async for better performance  
+- **Type Safety**: Leverages Rust's type system for reliability
+- **Extensibility**: Easy to add new commands and endpoints
+
+## Dependencies
+
+- `tokio` - Async runtime
+- `clap` - CLI framework  
+- `axum` - REST API framework
+- `bollard` - Docker client
+- `anyhow` - Error handling
+- `serde` - JSON serialization
+
+## Troubleshooting
+
+**Permission Denied:**
+```bash
+sudo usermod -aG docker $USER
+newgrp docker
+```
+
+**Docker Not Running:**
+```bash
+sudo systemctl start docker
+sudo systemctl enable docker
+```
 
 ## License
 
-This project requires a Node License NFT to operate.
+MIT License - See [LICENSE](LICENSE) file for details.

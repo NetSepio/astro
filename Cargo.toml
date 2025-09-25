@@ -1,0 +1,60 @@
+[package]
+name = "astro"
+version = "0.1.0"
+edition = "2021"
+description = "A Docker management tool with CLI and REST API capabilities"
+authors = ["Ghanshyam Bhava <ghanshyam@devzspace.com>"]
+
+[[bin]]
+name = "astro"
+path = "src/main.rs"
+
+[dependencies]
+# Async runtime
+tokio = { version = "1.0", features = ["full"] }
+tokio-stream = "0.1"
+
+# CLI framework
+clap = { version = "4.0", features = ["derive"] }
+
+# REST API framework
+axum = "0.7"
+
+# Docker client
+bollard = "0.16"
+
+# Error handling
+anyhow = "1.0"
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# HTTP utilities
+tower = "0.4"
+tower-http = { version = "0.5", features = ["cors", "trace"] }
+
+# HTTP client for IP detection
+reqwest = { version = "0.11", default-features = false, features = ["rustls-tls", "json"] }
+
+# P2P networking with libp2p
+libp2p = { version = "0.53", features = [
+    "tcp", "noise", "yamux", "gossipsub", "kad", "mdns", "tokio", "identify", "ping", "macros"
+] }
+
+# Cryptography for peer ID generation
+bip39 = "2.0"
+bip32 = "0.5"
+sha2 = "0.10"
+rand = "0.8"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Environment variables
+dotenv = "0.15"
+
+# Additional utilities
+futures = "0.3"
+async-std = "1.12"
