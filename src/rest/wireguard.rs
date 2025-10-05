@@ -4,6 +4,7 @@ use serde::Deserialize;
 use crate::rest::{ErrorResponse, ApiResponse};
 use crate::wireguard::config::WireGuardConfig;
 use crate::wireguard::connector::WireGuardConnector;
+use crate::config::AppConfig;
 
 #[derive(Deserialize)]
 pub struct WireGuardConnectRequest {
@@ -32,7 +33,10 @@ pub async fn wg_connect(
 ) -> Result<Json<ApiResponse<String>>, (StatusCode, Json<ErrorResponse>)> {
     match WireGuardConfig::from_file(&req.path) {
         Ok(config) => {
-            let interface = req.interface.clone().unwrap_or_else(|| "wg0".to_string());
+            // Use configured default interface name if available
+            let app_cfg = AppConfig::from_env().ok();
+            let default_interface = app_cfg.as_ref().map(|c| c.wg_interface_name.clone()).unwrap_or_else(|| "wg0".to_string());
+            let interface = req.interface.clone().unwrap_or_else(|| default_interface);
             match WireGuardConnector::connect(&config, &interface, &req.path).await {
                 Ok(status) => Ok(Json(ApiResponse::success(status))),
                 Err(e) => Err((

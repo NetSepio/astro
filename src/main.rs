@@ -4,6 +4,7 @@
 
 mod cli;
 mod core;
+mod config;
 mod rest;
 mod wireguard;
 mod p2p;

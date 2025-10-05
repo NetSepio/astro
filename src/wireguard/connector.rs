@@ -10,6 +10,7 @@ impl WireGuardConnector {
     fn prepare_config_for_wg_quick(config_path: &str, interface_name: &str) -> Result<String> {
         use std::fs;
         use std::path::Path;
+        use crate::config::AppConfig;
 
         let config_path_obj = Path::new(config_path);
 
@@ -18,19 +19,24 @@ impl WireGuardConnector {
             return Err(anyhow::anyhow!("Config file does not exist: {}", config_path));
         }
 
-        // If the config is already in /etc/wireguard/, use it directly
-        if config_path.starts_with("/etc/wireguard/") {
+        // If the config is already in the configured WG_CONF_DIR, use it directly
+        let app_cfg = AppConfig::from_env().ok();
+        let wg_dir = app_cfg.as_ref().map(|c| c.wg_conf_dir.clone()).unwrap_or_else(|| "/etc/wireguard".to_string());
+
+        if config_path.starts_with(&wg_dir) {
             return Ok(config_path.to_string());
         }
 
-        // Create /etc/wireguard/ directory if it doesn't exist
-        let etc_wg_dir = Path::new("/etc/wireguard");
+        // Create configured WG_CONF_DIR directory if it doesn't exist
+        let etc_wg_dir = Path::new(&wg_dir);
         if !etc_wg_dir.exists() {
             fs::create_dir_all(etc_wg_dir)?;
         }
 
-        // Copy config to /etc/wireguard/ with interface name
-        let target_path = format!("/etc/wireguard/{}.conf", interface_name);
+    // Copy config to WG_CONF_DIR with interface name
+    // If the provided interface_name already contains .conf, keep it; else append .conf
+    let iface_file = if interface_name.ends_with(".conf") { interface_name.to_string() } else { format!("{}.conf", interface_name) };
+    let target_path = format!("{}/{}", wg_dir, iface_file);
         fs::copy(config_path, &target_path)?;
 
         // Set proper permissions (600, owned by root)
@@ -71,10 +77,16 @@ impl WireGuardConnector {
         };
 
         // First, ensure any existing interface is down
+        // Strip .conf suffix for wg-quick (it expects just the interface name)
+        let wg_interface = if interface_name.ends_with(".conf") {
+            &interface_name[..interface_name.len() - 5]
+        } else {
+            interface_name
+        };
         let _ = std::process::Command::new("sudo")
             .arg("wg-quick")
             .arg("down")
-            .arg(interface_name)
+            .arg(wg_interface)
             .status();
 
         // Use wg-quick with the prepared config file
@@ -188,11 +200,18 @@ impl WireGuardConnector {
     pub async fn disconnect(interface_name: &str) -> Result<String> {
         println!("🔌 Disconnecting from WireGuard VPN on interface {}...", interface_name);
 
+        // Strip .conf suffix for wg-quick (it expects just the interface name)
+        let wg_interface = if interface_name.ends_with(".conf") {
+            &interface_name[..interface_name.len() - 5]
+        } else {
+            interface_name
+        };
+
         // Use wg-quick to bring down the interface
         let wg_quick_result = std::process::Command::new("sudo")
             .arg("wg-quick")
             .arg("down")
-            .arg(interface_name)
+            .arg(wg_interface)
             .output();
 
         match wg_quick_result {

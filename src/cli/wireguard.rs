@@ -16,20 +16,20 @@ pub enum WireguardCommands {
         #[arg(long)]
         path: String,
         /// Interface name (default: wg0)
-        #[arg(long, default_value = "wg0")]
-        interface: String,
+        #[arg(long)]
+        interface: Option<String>,
     },
     /// Show WireGuard VPN connection status
     Status {
         /// Interface name (default: wg0)
-        #[arg(long, default_value = "wg0")]
-        interface: String,
+        #[arg(long)]
+        interface: Option<String>,
     },
     /// Disconnect from WireGuard VPN
     Disconnect {
         /// Interface name (default: wg0)
-        #[arg(long, default_value = "wg0")]
-        interface: String,
+        #[arg(long)]
+        interface: Option<String>,
     },
 }
 
@@ -41,15 +41,21 @@ pub async fn handle_wireguard_command(command: WireguardCommands) -> Result<()> 
         }
         WireguardCommands::Connect { path, interface } => {
             let config = WireGuardConfig::from_file(&path)?;
-            let status = crate::wireguard::connector::WireGuardConnector::connect(&config, &interface, &path).await?;
+            let default_interface = crate::config::AppConfig::from_env().ok().map(|c| c.wg_interface_name).unwrap_or_else(|| "wg0".to_string());
+            let iface = interface.unwrap_or(default_interface);
+            let status = crate::wireguard::connector::WireGuardConnector::connect(&config, &iface, &path).await?;
             println!("{}", status);
         }
         WireguardCommands::Status { interface } => {
-            let status = crate::wireguard::connector::WireGuardConnector::status(&interface).await?;
+            let default_interface = crate::config::AppConfig::from_env().ok().map(|c| c.wg_interface_name).unwrap_or_else(|| "wg0".to_string());
+            let iface = interface.unwrap_or(default_interface);
+            let status = crate::wireguard::connector::WireGuardConnector::status(&iface).await?;
             println!("{}", status);
         }
         WireguardCommands::Disconnect { interface } => {
-            let status = crate::wireguard::connector::WireGuardConnector::disconnect(&interface).await?;
+            let default_interface = crate::config::AppConfig::from_env().ok().map(|c| c.wg_interface_name).unwrap_or_else(|| "wg0".to_string());
+            let iface = interface.unwrap_or(default_interface);
+            let status = crate::wireguard::connector::WireGuardConnector::disconnect(&iface).await?;
             println!("{}", status);
         }
     }
